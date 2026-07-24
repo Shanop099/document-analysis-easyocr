@@ -1,7 +1,6 @@
 from pathlib import Path
 
-from paddleocr import PaddleOCR
-from PIL import Image
+import easyocr
 import fitz  # PyMuPDF
 
 
@@ -12,22 +11,20 @@ class OCRService:
 
     def __init__(self):
         # Lazy initialization
-        self.ocr = None
+        self.reader = None
 
-    def _get_ocr(self):
+    def _get_reader(self):
         """
-        Load PaddleOCR only when required.
+        Load EasyOCR only when required.
         """
 
-        if self.ocr is None:
-            self.ocr = PaddleOCR(
-                use_doc_orientation_classify=False,
-                use_doc_unwarping=False,
-                use_textline_orientation=False,
-                lang="en"
+        if self.reader is None:
+            self.reader = easyocr.Reader(
+                ['en'],
+                gpu=False
             )
 
-        return self.ocr
+        return self.reader
 
     def extract(self, document: dict) -> dict:
         """
@@ -51,17 +48,15 @@ class OCRService:
 
     def _extract_image(self, image_path: str) -> str:
 
-        ocr = self._get_ocr()
+        reader = self._get_reader()
 
-        result = ocr.predict(image_path)
+        result = reader.readtext(
+            image_path,
+            detail=0,
+            paragraph=True
+        )
 
-        extracted_text = []
-
-        for page in result:
-            for line in page["rec_texts"]:
-                extracted_text.append(line)
-
-        return "\n".join(extracted_text)
+        return "\n".join(result)
 
     def _extract_pdf(self, pdf_path: str) -> str:
 
